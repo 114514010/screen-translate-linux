@@ -1,0 +1,27 @@
+name: bootstrap
+on:
+  push:
+    paths:
+      - ".github/workflows/bootstrap.yml"
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 下载源码包并校验
+        run: |
+          curl -fsSL "https://aka.doubaocdn.com/s/q0aT2VFv3J" -o /tmp/pkg.tar.gz
+          echo "17af82f4b81251ac93aa9fc59d15e6847c7d288c949f2a0cf60d46c10d4431b1  /tmp/pkg.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/pkg && tar -xzf /tmp/pkg.tar.gz -C /tmp/pkg
+      - name: 覆盖到仓库并提交
+        run: |
+          rsync -a --exclude .git /tmp/pkg/ ./
+          git add -A
+          git -c user.name=buildhost -c user.email=buildhost@local commit -m "stlx 0.1.0: 识屏翻译宿主（宿主+插件、原位覆盖、本地微型模型、术语约束翻译、启动前自动更新）"
+          git rm -q .github/workflows/bootstrap.yml
+          git -c user.name=buildhost -c user.email=buildhost@local commit -m "chore: 删掉引导用的临时 workflow"
+          git push
