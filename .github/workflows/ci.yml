@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 取契约仓（只读）
+        uses: actions/checkout@v4
+        with:
+          repository: 114514010/screen-translate-spec
+          path: spec
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 系统依赖（OCR / 截图 / 虚拟屏 / Tk）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim \
+            imagemagick xvfb python3-tk fonts-noto-cjk
+      - name: 装依赖
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "Pillow>=9" pytest
+      - name: 同步术语表（校验 sha256）
+        env:
+          SPEC_DIR: spec
+        run: python tools/sync-spec.py
+      - name: 仓库自检
+        env:
+          SPEC_DIR: spec
+        run: python tools/check-boundaries.py spec
+      - name: 单元测试 + 端到端
+        env:
+          SPEC_DIR: spec
+        run: python -m pytest tests -q
+      - name: 打包
+        run: |
+          python -m pip install setuptools >/dev/null
+          bash tools/build-tarball.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stlx-linux-x86_64
+          path: dist/stlx-linux-x86_64.tar.gz
