@@ -114,13 +114,15 @@ class Updater:
         t0 = time.time()
         self.host.http.download(rel["url"], pkg, max_bytes=MAX_PKG)
         actual = sha256_file(pkg)
-        if rel.get("sha256"):
-            if actual != rel["sha256"].lower():
-                os.unlink(pkg)
-                self.host.audit.log("update_sha_mismatch", ok=False, note=rel["version"])
-                raise UpdateError("校验和不匹配，已丢弃下载包")
-        else:
+        # spec/schema/update-api.md：既无 asset.digest 也无说明里的 sha256 → 拒绝安装
+        if not rel.get("sha256"):
+            os.unlink(pkg)
             self.host.audit.log("update_no_sha", ok=False, note=rel["version"])
+            raise UpdateError("发布缺少 sha256，拒绝安装")
+        if actual != rel["sha256"].lower():
+            os.unlink(pkg)
+            self.host.audit.log("update_sha_mismatch", ok=False, note=rel["version"])
+            raise UpdateError("校验和不匹配，已丢弃下载包")
         vdir = os.path.join(workdir, "versions", rel["version"])
         tmp = vdir + ".new"
         shutil.rmtree(tmp, ignore_errors=True)
